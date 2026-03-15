@@ -4,6 +4,7 @@
  */
 
 import { ObservationSearchResult, SessionSummarySearchResult, UserPromptSearchResult } from '../sqlite/types.js';
+import { ModeManager } from '../domain/ModeManager.js';
 
 /**
  * Timeline item for unified chronological display
@@ -148,10 +149,9 @@ export class TimelineService {
 
           const sess = item.data as SessionSummarySearchResult;
           const title = sess.request || 'Session summary';
-          const link = `claude-mem://session-summary/${sess.id}`;
           const marker = isAnchor ? ' ← **ANCHOR**' : '';
 
-          lines.push(`**🎯 #S${sess.id}** ${title} (${this.formatDateTime(item.epoch)}) [→](${link})${marker}`);
+          lines.push(`**🎯 #S${sess.id}** ${title} (${this.formatDateTime(item.epoch)})${marker}`);
           lines.push('');
         } else if (item.type === 'prompt') {
           if (tableOpen) {
@@ -211,15 +211,7 @@ export class TimelineService {
    * Get icon for observation type
    */
   private getTypeIcon(type: string): string {
-    switch (type) {
-      case 'bugfix': return '🔴';
-      case 'feature': return '🟣';
-      case 'refactor': return '🔄';
-      case 'change': return '✅';
-      case 'discovery': return '🔵';
-      case 'decision': return '🧠';
-      default: return '•';
-    }
+    return ModeManager.getInstance().getTypeIcon(type);
   }
 
   /**

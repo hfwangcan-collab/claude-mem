@@ -13,44 +13,52 @@ export function extractLastMessage(
   stripSystemReminders: boolean = false
 ): string {
   if (!transcriptPath || !existsSync(transcriptPath)) {
-    return '';
+    throw new Error(`Transcript path missing or file does not exist: ${transcriptPath}`);
   }
 
-  try {
-    const content = readFileSync(transcriptPath, 'utf-8').trim();
-    if (!content) return '';
+  const content = readFileSync(transcriptPath, 'utf-8').trim();
+  if (!content) {
+    throw new Error(`Transcript file exists but is empty: ${transcriptPath}`);
+  }
 
-    const lines = content.split('\n');
+  const lines = content.split('\n');
+  let foundMatchingRole = false;
 
-    for (let i = lines.length - 1; i >= 0; i--) {
-      try {
-        const line = JSON.parse(lines[i]);
-        if (line.type === role && line.message?.content) {
-          let text = '';
-          const msgContent = line.message.content;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = JSON.parse(lines[i]);
+    if (line.type === role) {
+      foundMatchingRole = true;
 
-          if (typeof msgContent === 'string') {
-            text = msgContent;
-          } else if (Array.isArray(msgContent)) {
-            text = msgContent
-              .filter((c: any) => c.type === 'text')
-              .map((c: any) => c.text)
-              .join('\n');
-          }
+      if (line.message?.content) {
+        let text = '';
+        const msgContent = line.message.content;
 
-          if (stripSystemReminders) {
-            text = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
-            text = text.replace(/\n{3,}/g, '\n\n').trim();
-          }
-
-          return text;
+        if (typeof msgContent === 'string') {
+          text = msgContent;
+        } else if (Array.isArray(msgContent)) {
+          text = msgContent
+            .filter((c: any) => c.type === 'text')
+            .map((c: any) => c.text)
+            .join('\n');
+        } else {
+          // Unknown content format - throw error
+          throw new Error(`Unknown message content format in transcript. Type: ${typeof msgContent}`);
         }
-      } catch {
-        continue;
+
+        if (stripSystemReminders) {
+          text = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
+          text = text.replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        // Return text even if empty - caller decides if that's an error
+        return text;
       }
     }
-  } catch (error) {
-    logger.error('HOOK', 'Failed to read transcript', { transcriptPath }, error as Error);
+  }
+
+  // If we searched the whole transcript and didn't find any message of this role
+  if (!foundMatchingRole) {
+    throw new Error(`No message found for role '${role}' in transcript: ${transcriptPath}`);
   }
 
   return '';
